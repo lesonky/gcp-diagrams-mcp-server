@@ -50,7 +50,7 @@ async def generate_diagram(
     show=False to prevent automatic display.
 
     Supported diagram types:
-    - AWS architecture diagrams
+    - GCP architecture diagrams
     - Sequence diagrams
     - Flow diagrams
     - Class diagrams
@@ -71,12 +71,12 @@ async def generate_diagram(
     scan_result = await scan_python_code(code)
     if scan_result.has_errors:
         return DiagramGenerateResponse(
-            status='error',
-            message=f'Security issues found in the code: {scan_result.error_message}',
+            status="error",
+            message=f"Security issues found in the code: {scan_result.error_message}",
         )
 
     if filename is None:
-        filename = f'diagram_{uuid.uuid4().hex[:8]}'
+        filename = f"diagram_{uuid.uuid4().hex[:8]}"
 
     # Determine the output path
     if os.path.isabs(filename):
@@ -89,15 +89,19 @@ async def generate_diagram(
         # (for relative paths with directories like "path/to/diagram.png")
         simple_filename = os.path.basename(filename)
 
-        if workspace_dir and os.path.isdir(workspace_dir) and os.access(workspace_dir, os.W_OK):
+        if (
+            workspace_dir
+            and os.path.isdir(workspace_dir)
+            and os.access(workspace_dir, os.W_OK)
+        ):
             # Create a "generated-diagrams" subdirectory in the workspace
-            output_dir = os.path.join(workspace_dir, 'generated-diagrams')
+            output_dir = os.path.join(workspace_dir, "generated-diagrams")
         else:
             # Fall back to a secure temporary directory if workspace_dir isn't provided or isn't writable
             import tempfile
 
             temp_base = tempfile.gettempdir()
-            output_dir = os.path.join(temp_base, 'generated-diagrams')
+            output_dir = os.path.join(temp_base, "generated-diagrams")
 
         # Create the output directory if it doesn't exist
         os.makedirs(output_dir, exist_ok=True)
@@ -113,20 +117,24 @@ async def generate_diagram(
         # nosec B102 - These exec calls are necessary to import modules in the namespace
         exec(  # nosem: python.lang.security.audit.exec-detected.exec-detected
             # nosem: python.lang.security.audit.exec-detected.exec-detected
-            'import os',
+            "import os",
             namespace,
         )
         # nosec B102 - These exec calls are necessary to import modules in the namespace
         exec(  # nosem: python.lang.security.audit.exec-detected.exec-detected
-            'import diagrams', namespace
+            "import diagrams", namespace
         )
         # nosec B102 - These exec calls are necessary to import modules in the namespace
         exec(  # nosem: python.lang.security.audit.exec-detected.exec-detected
-            'from diagrams import Diagram, Cluster, Edge', namespace
+            "from diagrams import Diagram, Cluster, Edge", namespace
         )  # nosem: python.lang.security.audit.exec-detected.exec-detected
         # nosec B102 - These exec calls are necessary to import modules in the namespace
         exec(  # nosem: python.lang.security.audit.exec-detected.exec-detected
-            """from diagrams.saas.crm import *
+            """# Essential imports for common issues
+from diagrams.gcp.api import APIGateway, Endpoints, Apigee
+from diagrams.gcp.iot import IotCore
+from diagrams.onprem.client import User, Users, Client
+from diagrams.saas.crm import *
 from diagrams.saas.identity import *
 from diagrams.saas.chat import *
 from diagrams.saas.recommendation import *
@@ -208,6 +216,8 @@ from diagrams.gcp.devtools import *
 from diagrams.gcp.ml import *
 from diagrams.gcp.operations import *
 from diagrams.gcp.migration import *
+from diagrams.gcp.api import *
+from diagrams.gcp.iot import *
 from diagrams.generic.database import *
 from diagrams.generic.blank import *
 from diagrams.generic.network import *
@@ -234,13 +244,23 @@ from diagrams.k8s.group import *
         )
         # nosec B102 - These exec calls are necessary to import modules in the namespace
         exec(  # nosem: python.lang.security.audit.exec-detected.exec-detected
-            'from urllib.request import urlretrieve', namespace
+            "from urllib.request import urlretrieve", namespace
         )  # nosem: python.lang.security.audit.exec-detected.exec-detected
 
+        # Add essential imports to the beginning of user code
+        essential_imports = [
+            "from diagrams.gcp.api import APIGateway, Endpoints, Apigee",
+            "from diagrams.gcp.iot import IotCore",
+            "from diagrams.onprem.client import User, Users, Client",
+        ]
+
+        # Always prepend these imports to avoid issues
+        code = "\n".join(essential_imports) + "\n\n" + code
+
         # Process the code to ensure show=False and set the output path
-        if 'with Diagram(' in code:
+        if "with Diagram(" in code:
             # Find all instances of Diagram constructor
-            diagram_pattern = r'with\s+Diagram\s*\((.*?)\)'
+            diagram_pattern = r"with\s+Diagram\s*\((.*?)\)"
             matches = re.findall(diagram_pattern, code)
 
             for match in matches:
@@ -248,8 +268,8 @@ from diagrams.k8s.group import *
                 original_args = match.strip()
 
                 # Check if show parameter is already set
-                has_show = 'show=' in original_args
-                has_filename = 'filename=' in original_args
+                has_show = "show=" in original_args
+                has_filename = "filename=" in original_args
 
                 # Prepare new arguments
                 new_args = original_args
@@ -259,25 +279,29 @@ from diagrams.k8s.group import *
                 if has_filename:
                     # Replace the existing filename parameter
                     filename_pattern = r'filename\s*=\s*[\'"]([^\'"]*)[\'"]'
-                    new_args = re.sub(filename_pattern, f"filename='{output_path}'", new_args)
+                    new_args = re.sub(
+                        filename_pattern, f"filename='{output_path}'", new_args
+                    )
                 else:
                     # Add the filename parameter
-                    if new_args and not new_args.endswith(','):
-                        new_args += ', '
+                    if new_args and not new_args.endswith(","):
+                        new_args += ", "
                     new_args += f"filename='{output_path}'"
 
                 # Add show=False if not already set
                 if not has_show:
-                    if new_args and not new_args.endswith(','):
-                        new_args += ', '
-                    new_args += 'show=False'
+                    if new_args and not new_args.endswith(","):
+                        new_args += ", "
+                    new_args += "show=False"
 
                 # Replace in the code
-                code = code.replace(f'with Diagram({original_args})', f'with Diagram({new_args})')
+                code = code.replace(
+                    f"with Diagram({original_args})", f"with Diagram({new_args})"
+                )
 
         # Set up a timeout handler
         def timeout_handler(signum, frame):
-            raise TimeoutError(f'Diagram generation timed out after {timeout} seconds')
+            raise TimeoutError(f"Diagram generation timed out after {timeout} seconds")
 
         # Register the timeout handler
         signal.signal(signal.SIGALRM, timeout_handler)
@@ -285,38 +309,43 @@ from diagrams.k8s.group import *
 
         # Execute the code
         # nosec B102 - This exec is necessary to run user-provided diagram code in a controlled environment
-        exec(code, namespace)  # nosem: python.lang.security.audit.exec-detected.exec-detected
+        exec(
+            code, namespace
+        )  # nosem: python.lang.security.audit.exec-detected.exec-detected
 
         # Cancel the alarm
         signal.alarm(0)
 
         # Check if the file was created
-        png_path = f'{output_path}.png'
+        png_path = f"{output_path}.png"
         if os.path.exists(png_path):
             response = DiagramGenerateResponse(
-                status='success',
+                status="success",
                 path=png_path,
-                message=f'Diagram generated successfully at {png_path}',
+                message=f"Diagram generated successfully at {png_path}",
             )
 
             return response
         else:
             return DiagramGenerateResponse(
-                status='error',
-                message='Diagram file was not created. Check your code for errors.',
+                status="error",
+                message="Diagram file was not created. Check your code for errors.",
             )
     except TimeoutError as e:
-        return DiagramGenerateResponse(status='error', message=str(e))
+        return DiagramGenerateResponse(status="error", message=str(e))
     except Exception as e:
         # More detailed error logging
         error_type = type(e).__name__
         error_message = str(e)
         return DiagramGenerateResponse(
-            status='error', message=f'Error generating diagram: {error_type}: {error_message}'
+            status="error",
+            message=f"Error generating diagram: {error_type}: {error_message}",
         )
 
 
-def get_diagram_examples(diagram_type: DiagramType = DiagramType.ALL) -> DiagramExampleResponse:
+def get_diagram_examples(
+    diagram_type: DiagramType = DiagramType.ALL,
+) -> DiagramExampleResponse:
     """Get example code for different types of diagrams.
 
     Args:
@@ -329,12 +358,16 @@ def get_diagram_examples(diagram_type: DiagramType = DiagramType.ALL) -> Diagram
 
     # Basic examples
     if diagram_type in [DiagramType.GCP, DiagramType.ALL]:
-        examples['gcp_basic'] = """with Diagram("Web Service Architecture", show=False):
+        examples[
+            "gcp_basic"
+        ] = """with Diagram("Web Service Architecture", show=False):
     LoadBalancing("lb") >> ComputeEngine("web") >> SQL("userdb")
 """
 
     if diagram_type in [DiagramType.SEQUENCE, DiagramType.ALL]:
-        examples['sequence'] = """with Diagram("User Authentication Flow", show=False):
+        examples[
+            "sequence"
+        ] = """with Diagram("User Authentication Flow", show=False):
     user = User("User")
     login = InputOutput("Login Form")
     auth = Decision("Authenticated?")
@@ -347,7 +380,9 @@ def get_diagram_examples(diagram_type: DiagramType = DiagramType.ALL) -> Diagram
 """
 
     if diagram_type in [DiagramType.FLOW, DiagramType.ALL]:
-        examples['flow'] = """with Diagram("Order Processing Flow", show=False):
+        examples[
+            "flow"
+        ] = """with Diagram("Order Processing Flow", show=False):
     start = Predefined("Start")
     order = InputOutput("Order Received")
     check = Decision("In Stock?")
@@ -362,7 +397,9 @@ def get_diagram_examples(diagram_type: DiagramType = DiagramType.ALL) -> Diagram
 """
 
     if diagram_type in [DiagramType.CLASS, DiagramType.ALL]:
-        examples['class'] = """with Diagram("Simple Class Diagram", show=False):
+        examples[
+            "class"
+        ] = """with Diagram("Simple Class Diagram", show=False):
     base = Python("BaseClass")
     child1 = Python("ChildClass1")
     child2 = Python("ChildClass2")
@@ -374,7 +411,7 @@ def get_diagram_examples(diagram_type: DiagramType = DiagramType.ALL) -> Diagram
     # Advanced examples from the documentation
     if diagram_type in [DiagramType.GCP, DiagramType.ALL]:
         examples[
-            'gcp_grouped_workers'
+            "gcp_grouped_workers"
         ] = """with Diagram("Grouped Workers", show=False, direction="TB"):
     LoadBalancing("lb") >> [ComputeEngine("worker1"),
                            ComputeEngine("worker2"),
@@ -384,7 +421,7 @@ def get_diagram_examples(diagram_type: DiagramType = DiagramType.ALL) -> Diagram
 """
 
         examples[
-            'gcp_clustered_web_services'
+            "gcp_clustered_web_services"
         ] = """with Diagram("Clustered Web Services", show=False):
     dns = DNS("dns")
     lb = LoadBalancing("lb")
@@ -405,7 +442,9 @@ def get_diagram_examples(diagram_type: DiagramType = DiagramType.ALL) -> Diagram
     svc_group >> memcached
 """
 
-        examples['gcp_event_processing'] = """with Diagram("Event Processing", show=False):
+        examples[
+            "gcp_event_processing"
+        ] = """with Diagram("Event Processing", show=False):
     source = GKE("k8s source")
 
     with Cluster("Event Flows"):
@@ -430,7 +469,7 @@ def get_diagram_examples(diagram_type: DiagramType = DiagramType.ALL) -> Diagram
 """
 
         examples[
-            'gcp_ai_image_processing'
+            "gcp_ai_image_processing"
         ] = """with Diagram("GCS Image Processing with AI Platform", show=False, direction="LR"):
     user = User("User")
 
@@ -439,7 +478,7 @@ def get_diagram_examples(diagram_type: DiagramType = DiagramType.ALL) -> Diagram
         output_folder = Storage("Output Folder")
 
     function = Functions("Image Processor Function")
-    ai_platform = VertexAI("Gemini Pro Vision")
+    ai_platform = AIPlatform("Vertex AI")
 
     user >> Edge(label="Upload Image") >> input_folder
     input_folder >> Edge(label="Trigger") >> function
@@ -449,15 +488,98 @@ def get_diagram_examples(diagram_type: DiagramType = DiagramType.ALL) -> Diagram
     output_folder >> Edge(label="Download Result") >> user
 """
 
+        examples[
+            "gcp_api_gateway"
+        ] = """with Diagram("API Gateway Architecture", show=False, direction="LR"):
+    client = User("Client")
+
+    with Cluster("API Layer"):
+        gateway = APIGateway("API Gateway")
+        endpoints = Endpoints("Cloud Endpoints")
+
+    with Cluster("Backend Services"):
+        service1 = Run("Service 1")
+        service2 = Run("Service 2")
+        service3 = Run("Service 3")
+
+    database = SQL("Cloud SQL")
+
+    client >> gateway >> endpoints
+    endpoints >> service1 >> database
+    endpoints >> service2 >> database
+    endpoints >> service3 >> database
+"""
+
+        examples[
+            "gcp_iot_pipeline"
+        ] = """with Diagram("IoT Data Pipeline", show=False, direction="TB"):
+    devices = IotCore("IoT Devices")
+
+    with Cluster("Message Processing"):
+        pubsub = Pubsub("Pub/Sub")
+        dataflow = Dataflow("Dataflow")
+
+    with Cluster("Storage & Analytics"):
+        bigquery = Bigquery("BigQuery")
+        storage = Storage("Cloud Storage")
+
+    devices >> pubsub >> dataflow
+    dataflow >> bigquery
+    dataflow >> storage
+"""
+
+        examples[
+            "gcp_connection_patterns"
+        ] = """with Diagram("GCP Connection Patterns", show=False, direction="LR"):
+    # Pattern 1: Simple connection
+    user = User("User")
+    gateway = APIGateway("API Gateway")
+    service = Run("Cloud Run")
+
+    user >> gateway >> service
+
+    # Pattern 2: One-to-many (correct way to connect to multiple services)
+    lb = LoadBalancing("Load Balancer")
+    workers = [
+        ComputeEngine("Worker 1"),
+        ComputeEngine("Worker 2"),
+        ComputeEngine("Worker 3")
+    ]
+    database = SQL("Database")
+
+    # Correct syntax: lb connects to list, then list connects to database
+    lb >> workers >> database
+
+    # Pattern 3: Many-to-one using individual connections
+    storage1 = Storage("Storage 1")
+    storage2 = Storage("Storage 2")
+    processor = Functions("Processor")
+
+    storage1 >> processor
+    storage2 >> processor
+
+    # Pattern 4: Using loops for complex connections
+    apis = [Endpoints("API 1"), Endpoints("API 2")]
+    services = [Run("Service A"), Run("Service B")]
+
+    for api in apis:
+        for svc in services:
+            api >> svc
+"""
+
     if diagram_type in [DiagramType.K8S, DiagramType.ALL]:
-        examples['k8s_exposed_pod'] = """with Diagram("Exposed Pod with 3 Replicas", show=False):
+        examples[
+            "k8s_exposed_pod"
+        ] = """with Diagram("Exposed Pod with 3 Replicas", show=False):
     net = Ingress("domain.com") >> Service("svc")
     net >> [Pod("pod1"),
             Pod("pod2"),
             Pod("pod3")] << ReplicaSet("rs") << Deployment("dp") << HPA("hpa")
 """
 
-        examples['k8s_stateful'] = """with Diagram("Stateful Architecture", show=False):
+        examples[
+            "k8s_stateful"
+        ] = """with Diagram("Stateful Architecture", show=False):
     with Cluster("Apps"):
         svc = Service("svc")
         sts = StatefulSet("sts")
@@ -474,7 +596,7 @@ def get_diagram_examples(diagram_type: DiagramType = DiagramType.ALL) -> Diagram
 
     if diagram_type in [DiagramType.ONPREM, DiagramType.ALL]:
         examples[
-            'onprem_web_service'
+            "onprem_web_service"
         ] = """with Diagram("Advanced Web Service with On-Premises", show=False):
     ingress = Nginx("ingress")
 
@@ -504,7 +626,7 @@ def get_diagram_examples(diagram_type: DiagramType = DiagramType.ALL) -> Diagram
 """
 
         examples[
-            'onprem_web_service_colored'
+            "onprem_web_service_colored"
         ] = """with Diagram(name="Advanced Web Service with On-Premise (colored)", show=False):
     ingress = Nginx("ingress")
 
@@ -534,7 +656,9 @@ def get_diagram_examples(diagram_type: DiagramType = DiagramType.ALL) -> Diagram
 """
 
     if diagram_type in [DiagramType.CUSTOM, DiagramType.ALL]:
-        examples['custom_rabbitmq'] = """# Download an image to be used into a Custom Node class
+        examples[
+            "custom_rabbitmq"
+        ] = """# Download an image to be used into a Custom Node class
 rabbitmq_url = "https://jpadilla.github.io/rabbitmqapp/assets/img/icon.png"
 rabbitmq_icon = "rabbitmq.png"
 urlretrieve(rabbitmq_url, rabbitmq_icon)
@@ -560,14 +684,14 @@ def list_diagram_icons(
     """List available icons from the diagrams package, with optional filtering.
 
     Args:
-        provider_filter: Optional filter by provider name (e.g., "aws", "gcp")
+        provider_filter: Optional filter by provider name (e.g., "gcp")
         service_filter: Optional filter by service name (e.g., "compute", "database")
 
     Returns:
         DiagramIconsResponse: Dictionary with available providers, services, and icons
     """
-    logger.debug('Starting list_diagram_icons function')
-    logger.debug(f'Filters - provider: {provider_filter}, service: {service_filter}')
+    logger.debug("Starting list_diagram_icons function")
+    logger.debug(f"Filters - provider: {provider_filter}, service: {service_filter}")
 
     try:
         # If no filters provided, just return the list of available providers
@@ -577,7 +701,7 @@ def list_diagram_icons(
             providers = {}
 
             # List of provider directories to exclude
-            exclude_dirs = ['__pycache__', '_template']
+            exclude_dirs = ["__pycache__", "_template"]
 
             # Just list the available providers without their services/icons
             for provider_name in os.listdir(os.path.join(diagrams_path)):
@@ -586,7 +710,7 @@ def list_diagram_icons(
                 # Skip non-directories and excluded directories
                 if (
                     not os.path.isdir(provider_path)
-                    or provider_name.startswith('_')
+                    or provider_name.startswith("_")
                     or provider_name in exclude_dirs
                 ):
                     continue
@@ -594,7 +718,9 @@ def list_diagram_icons(
                 # Add provider to the dictionary with empty services
                 providers[provider_name] = {}
 
-            return DiagramIconsResponse(providers=providers, filtered=False, filter_info=None)
+            return DiagramIconsResponse(
+                providers=providers, filtered=False, filter_info=None
+            )
 
         # Dictionary to store filtered providers and their services/icons
         providers = {}
@@ -603,7 +729,7 @@ def list_diagram_icons(
         diagrams_path = os.path.dirname(diagrams.__file__)
 
         # List of provider directories to exclude
-        exclude_dirs = ['__pycache__', '_template']
+        exclude_dirs = ["__pycache__", "_template"]
 
         # If only provider filter is specified
         if provider_filter and not service_filter:
@@ -614,7 +740,10 @@ def list_diagram_icons(
                 return DiagramIconsResponse(
                     providers={},
                     filtered=True,
-                    filter_info={'provider': provider_filter, 'error': 'Provider not found'},
+                    filter_info={
+                        "provider": provider_filter,
+                        "error": "Provider not found",
+                    },
                 )
 
             # Add provider to the dictionary
@@ -623,13 +752,13 @@ def list_diagram_icons(
             # Iterate through all service modules in the provider
             for service_file in os.listdir(provider_path):
                 # Skip non-Python files and special files
-                if not service_file.endswith('.py') or service_file.startswith('_'):
+                if not service_file.endswith(".py") or service_file.startswith("_"):
                     continue
 
                 service_name = service_file[:-3]  # Remove .py extension
 
                 # Import the service module
-                module_path = f'diagrams.{provider_filter}.{service_name}'
+                module_path = f"diagrams.{provider_filter}.{service_name}"
                 try:
                     service_module = importlib.import_module(  # nosem: python.lang.security.audit.non-literal-import.non-literal-import
                         module_path  # nosem: python.lang.security.audit.non-literal-import.non-literal-import
@@ -639,11 +768,11 @@ def list_diagram_icons(
                     icons = []
                     for name, obj in inspect.getmembers(service_module):
                         # Skip private members and imported modules
-                        if name.startswith('_') or inspect.ismodule(obj):
+                        if name.startswith("_") or inspect.ismodule(obj):
                             continue
 
                         # Check if it's a class and likely a Node subclass
-                        if inspect.isclass(obj) and hasattr(obj, '_icon'):
+                        if inspect.isclass(obj) and hasattr(obj, "_icon"):
                             icons.append(name)
 
                     # Add service and its icons to the provider
@@ -651,11 +780,13 @@ def list_diagram_icons(
                         providers[provider_filter][service_name] = sorted(icons)
 
                 except (ImportError, AttributeError, Exception) as e:
-                    logger.error(f'Error processing {module_path}: {str(e)}')
+                    logger.error(f"Error processing {module_path}: {str(e)}")
                     continue
 
             return DiagramIconsResponse(
-                providers=providers, filtered=True, filter_info={'provider': provider_filter}
+                providers=providers,
+                filtered=True,
+                filter_info={"provider": provider_filter},
             )
 
         # If both provider and service filters are specified
@@ -668,9 +799,9 @@ def list_diagram_icons(
                     providers={},
                     filtered=True,
                     filter_info={
-                        'provider': provider_filter,
-                        'service': service_filter,
-                        'error': 'Provider not found',
+                        "provider": provider_filter,
+                        "service": service_filter,
+                        "error": "Provider not found",
                     },
                 )
 
@@ -678,7 +809,7 @@ def list_diagram_icons(
             providers[provider_filter] = {}
 
             # Check if the service exists
-            service_file = f'{service_filter}.py'
+            service_file = f"{service_filter}.py"
             service_path = os.path.join(provider_path, service_file)
 
             if not os.path.isfile(service_path):
@@ -686,14 +817,14 @@ def list_diagram_icons(
                     providers={provider_filter: {}},
                     filtered=True,
                     filter_info={
-                        'provider': provider_filter,
-                        'service': service_filter,
-                        'error': 'Service not found',
+                        "provider": provider_filter,
+                        "service": service_filter,
+                        "error": "Service not found",
                     },
                 )
 
             # Import the service module
-            module_path = f'diagrams.{provider_filter}.{service_filter}'
+            module_path = f"diagrams.{provider_filter}.{service_filter}"
             try:
                 service_module = importlib.import_module(  # nosem: python.lang.security.audit.non-literal-import.non-literal-import
                     module_path  # nosem: python.lang.security.audit.non-literal-import.non-literal-import
@@ -703,11 +834,11 @@ def list_diagram_icons(
                 icons = []
                 for name, obj in inspect.getmembers(service_module):
                     # Skip private members and imported modules
-                    if name.startswith('_') or inspect.ismodule(obj):
+                    if name.startswith("_") or inspect.ismodule(obj):
                         continue
 
                     # Check if it's a class and likely a Node subclass
-                    if inspect.isclass(obj) and hasattr(obj, '_icon'):
+                    if inspect.isclass(obj) and hasattr(obj, "_icon"):
                         icons.append(name)
 
                 # Add service and its icons to the provider
@@ -715,21 +846,21 @@ def list_diagram_icons(
                     providers[provider_filter][service_filter] = sorted(icons)
 
             except (ImportError, AttributeError, Exception) as e:
-                logger.error(f'Error processing {module_path}: {str(e)}')
+                logger.error(f"Error processing {module_path}: {str(e)}")
                 return DiagramIconsResponse(
                     providers={provider_filter: {}},
                     filtered=True,
                     filter_info={
-                        'provider': provider_filter,
-                        'service': service_filter,
-                        'error': f'Error loading service: {str(e)}',
+                        "provider": provider_filter,
+                        "service": service_filter,
+                        "error": f"Error loading service: {str(e)}",
                     },
                 )
 
             return DiagramIconsResponse(
                 providers=providers,
                 filtered=True,
-                filter_info={'provider': provider_filter, 'service': service_filter},
+                filter_info={"provider": provider_filter, "service": service_filter},
             )
 
         # If only service filter is specified (not supported)
@@ -738,8 +869,8 @@ def list_diagram_icons(
                 providers={},
                 filtered=True,
                 filter_info={
-                    'service': service_filter,
-                    'error': 'Service filter requires provider filter',
+                    "service": service_filter,
+                    "error": "Service filter requires provider filter",
                 },
             )
 
@@ -750,7 +881,7 @@ def list_diagram_icons(
 
             # Get the base path of the diagrams package
             diagrams_path = os.path.dirname(diagrams.__file__)
-            logger.debug(f'Diagrams package path: {diagrams_path}')
+            logger.debug(f"Diagrams package path: {diagrams_path}")
 
             # Iterate through all provider directories
             for provider_name in os.listdir(os.path.join(diagrams_path)):
@@ -759,32 +890,34 @@ def list_diagram_icons(
                 # Skip non-directories and excluded directories
                 if (
                     not os.path.isdir(provider_path)
-                    or provider_name.startswith('_')
+                    or provider_name.startswith("_")
                     or provider_name in exclude_dirs
                 ):
-                    logger.debug(f'Skipping {provider_name}: not a directory or in exclude list')
+                    logger.debug(
+                        f"Skipping {provider_name}: not a directory or in exclude list"
+                    )
                     continue
 
                 # Add provider to the dictionary
                 providers[provider_name] = {}
-                logger.debug(f'Processing provider: {provider_name}')
+                logger.debug(f"Processing provider: {provider_name}")
 
                 # Iterate through all service modules in the provider
                 for service_file in os.listdir(provider_path):
                     # Skip non-Python files and special files
-                    if not service_file.endswith('.py') or service_file.startswith('_'):
+                    if not service_file.endswith(".py") or service_file.startswith("_"):
                         logger.debug(
-                            f'Skipping file {service_file}: not a Python file or starts with _'
+                            f"Skipping file {service_file}: not a Python file or starts with _"
                         )
                         continue
 
                     service_name = service_file[:-3]  # Remove .py extension
-                    logger.debug(f'Processing service: {provider_name}.{service_name}')
+                    logger.debug(f"Processing service: {provider_name}.{service_name}")
 
                     # Import the service module
-                    module_path = f'diagrams.{provider_name}.{service_name}'
+                    module_path = f"diagrams.{provider_name}.{service_name}"
                     try:
-                        logger.debug(f'Attempting to import module: {module_path}')
+                        logger.debug(f"Attempting to import module: {module_path}")
                         service_module = importlib.import_module(  # nosem: python.lang.security.audit.non-literal-import.non-literal-import
                             module_path  # nosem: python.lang.security.audit.non-literal-import.non-literal-import
                         )  # nosem: python.lang.security.audit.non-literal-import.non-literal-import
@@ -793,37 +926,45 @@ def list_diagram_icons(
                         icons = []
                         for name, obj in inspect.getmembers(service_module):
                             # Skip private members and imported modules
-                            if name.startswith('_') or inspect.ismodule(obj):
+                            if name.startswith("_") or inspect.ismodule(obj):
                                 continue
 
                             # Check if it's a class and likely a Node subclass
-                            if inspect.isclass(obj) and hasattr(obj, '_icon'):
+                            if inspect.isclass(obj) and hasattr(obj, "_icon"):
                                 icons.append(name)
-                                logger.debug(f'Found icon: {name}')
+                                logger.debug(f"Found icon: {name}")
 
                         # Add service and its icons to the provider
                         if icons:
                             providers[provider_name][service_name] = sorted(icons)
                             logger.debug(
-                                f'Added {len(icons)} icons for {provider_name}.{service_name}'
+                                f"Added {len(icons)} icons for {provider_name}.{service_name}"
                             )
                         else:
-                            logger.warning(f'No icons found for {provider_name}.{service_name}')
+                            logger.warning(
+                                f"No icons found for {provider_name}.{service_name}"
+                            )
 
                     except ImportError as ie:
-                        logger.error(f'ImportError for {module_path}: {str(ie)}')
+                        logger.error(f"ImportError for {module_path}: {str(ie)}")
                         continue
                     except AttributeError as ae:
-                        logger.error(f'AttributeError for {module_path}: {str(ae)}')
+                        logger.error(f"AttributeError for {module_path}: {str(ae)}")
                         continue
                     except Exception as e:
-                        logger.error(f'Unexpected error processing {module_path}: {str(e)}')
+                        logger.error(
+                            f"Unexpected error processing {module_path}: {str(e)}"
+                        )
                         continue
 
-            logger.debug(f'Completed processing. Found {len(providers)} providers')
-            return DiagramIconsResponse(providers=providers, filtered=False, filter_info=None)
+            logger.debug(f"Completed processing. Found {len(providers)} providers")
+            return DiagramIconsResponse(
+                providers=providers, filtered=False, filter_info=None
+            )
 
     except Exception as e:
-        logger.exception(f'Error in list_diagram_icons: {str(e)}')
+        logger.exception(f"Error in list_diagram_icons: {str(e)}")
         # Return empty response on error
-        return DiagramIconsResponse(providers={}, filtered=False, filter_info={'error': str(e)})
+        return DiagramIconsResponse(
+            providers={}, filtered=False, filter_info={"error": str(e)}
+        )

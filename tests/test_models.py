@@ -149,14 +149,14 @@ class TestDiagramExampleResponse:
         """Test that an example response is created correctly."""
         response = DiagramExampleResponse(
             examples={
-                'aws': 'with Diagram("AWS", show=False):\n    ELB("lb") >> EC2("web")',
+                'gcp': 'with Diagram("GCP", show=False):\n    LoadBalancing("lb") >> ComputeEngine("web")',
                 'sequence': 'with Diagram("Sequence", show=False):\n    User("user") >> Action("action")',
             }
         )
         assert len(response.examples) == 2
-        assert 'aws' in response.examples
+        assert 'gcp' in response.examples
         assert 'sequence' in response.examples
-        assert response.examples['aws'].startswith('with Diagram("AWS", show=False):')
+        assert response.examples['gcp'].startswith('with Diagram("GCP", show=False):')
         assert response.examples['sequence'].startswith('with Diagram("Sequence", show=False):')
 
 
@@ -167,24 +167,24 @@ class TestDiagramIconsResponse:
         """Test that an icons response is created correctly."""
         response = DiagramIconsResponse(
             providers={
+                'gcp': {
+                    'compute': ['ComputeEngine', 'Functions'],
+                    'database': ['SQL', 'BigQuery'],
+                },
                 'aws': {
                     'compute': ['EC2', 'Lambda'],
-                    'database': ['RDS', 'DynamoDB'],
-                },
-                'gcp': {
-                    'compute': ['GCE', 'GKE'],
                 },
             }
         )
         assert len(response.providers) == 2
-        assert 'aws' in response.providers
         assert 'gcp' in response.providers
-        assert 'compute' in response.providers['aws']
-        assert 'database' in response.providers['aws']
+        assert 'aws' in response.providers
         assert 'compute' in response.providers['gcp']
+        assert 'database' in response.providers['gcp']
+        assert 'compute' in response.providers['aws']
+        assert 'ComputeEngine' in response.providers['gcp']['compute']
+        assert 'Functions' in response.providers['gcp']['compute']
+        assert 'SQL' in response.providers['gcp']['database']
+        assert 'BigQuery' in response.providers['gcp']['database']
         assert 'EC2' in response.providers['aws']['compute']
         assert 'Lambda' in response.providers['aws']['compute']
-        assert 'RDS' in response.providers['aws']['database']
-        assert 'DynamoDB' in response.providers['aws']['database']
-        assert 'GCE' in response.providers['gcp']['compute']
-        assert 'GKE' in response.providers['gcp']['compute']

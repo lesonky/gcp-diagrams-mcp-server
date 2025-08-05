@@ -35,7 +35,7 @@ class TestGetDiagramExamples:
         assert response.examples is not None
         assert len(response.examples) > 0
         # Check that we have examples for each diagram type
-        assert any(key.startswith('aws_') for key in response.examples.keys())
+        assert any(key.startswith('gcp_') for key in response.examples.keys())
         assert any(key.startswith('sequence') for key in response.examples.keys())
         assert any(key.startswith('flow') for key in response.examples.keys())
         assert any(key.startswith('class') for key in response.examples.keys())
@@ -43,19 +43,19 @@ class TestGetDiagramExamples:
         assert any(key.startswith('onprem_') for key in response.examples.keys())
         assert any(key.startswith('custom_') for key in response.examples.keys())
 
-    def test_get_aws_examples(self):
-        """Test getting AWS diagram examples."""
-        response = get_diagram_examples(DiagramType.AWS)
+    def test_get_gcp_examples(self):
+        """Test getting GCP diagram examples."""
+        response = get_diagram_examples(DiagramType.GCP)
         assert response.examples is not None
         assert len(response.examples) > 0
-        # Check that all examples are AWS examples
-        assert all(key.startswith('aws_') for key in response.examples.keys())
-        # Check that we have the expected AWS examples
-        assert 'aws_basic' in response.examples
-        assert 'aws_grouped_workers' in response.examples
-        assert 'aws_clustered_web_services' in response.examples
-        assert 'aws_event_processing' in response.examples
-        assert 'aws_bedrock' in response.examples
+        # Check that all examples are GCP examples
+        assert all(key.startswith('gcp_') for key in response.examples.keys())
+        # Check that we have the expected GCP examples
+        assert 'gcp_basic' in response.examples
+        assert 'gcp_grouped_workers' in response.examples
+        assert 'gcp_clustered_web_services' in response.examples
+        assert 'gcp_event_processing' in response.examples
+        assert 'gcp_ai_image_processing' in response.examples
 
     def test_get_sequence_examples(self):
         """Test getting sequence diagram examples."""
@@ -117,45 +117,45 @@ class TestListDiagramIcons:
         assert response.providers is not None
         assert len(response.providers) > 0
         # Check that we have the expected providers
-        assert 'aws' in response.providers
         assert 'gcp' in response.providers
+        assert 'aws' in response.providers
         assert 'k8s' in response.providers
         assert 'onprem' in response.providers
         assert 'programming' in response.providers
         # Check that the providers don't have services (just provider names)
-        assert response.providers['aws'] == {}
+        assert response.providers['gcp'] == {}
         assert response.filtered is False
         assert response.filter_info is None
 
     def test_list_icons_with_provider_filter(self):
         """Test listing diagram icons with provider filter."""
-        response = list_diagram_icons(provider_filter='aws')
+        response = list_diagram_icons(provider_filter='gcp')
         assert response.providers is not None
         assert len(response.providers) == 1
-        assert 'aws' in response.providers
+        assert 'gcp' in response.providers
         assert response.filtered is True
-        assert response.filter_info == {'provider': 'aws'}
-        # Check that we have services for AWS
-        assert 'compute' in response.providers['aws']
-        assert 'database' in response.providers['aws']
-        assert 'network' in response.providers['aws']
-        # Check that we have icons for AWS compute
-        assert 'EC2' in response.providers['aws']['compute']
-        assert 'Lambda' in response.providers['aws']['compute']
+        assert response.filter_info == {'provider': 'gcp'}
+        # Check that we have services for GCP
+        assert 'compute' in response.providers['gcp']
+        assert 'database' in response.providers['gcp']
+        assert 'network' in response.providers['gcp']
+        # Check that we have icons for GCP compute
+        assert 'ComputeEngine' in response.providers['gcp']['compute']
+        assert 'Functions' in response.providers['gcp']['compute']
 
     def test_list_icons_with_provider_and_service_filter(self):
         """Test listing diagram icons with provider and service filter."""
-        response = list_diagram_icons(provider_filter='aws', service_filter='compute')
+        response = list_diagram_icons(provider_filter='gcp', service_filter='compute')
         assert response.providers is not None
         assert len(response.providers) == 1
-        assert 'aws' in response.providers
-        assert len(response.providers['aws']) == 1
-        assert 'compute' in response.providers['aws']
+        assert 'gcp' in response.providers
+        assert len(response.providers['gcp']) == 1
+        assert 'compute' in response.providers['gcp']
         assert response.filtered is True
-        assert response.filter_info == {'provider': 'aws', 'service': 'compute'}
-        # Check that we have icons for AWS compute
-        assert 'EC2' in response.providers['aws']['compute']
-        assert 'Lambda' in response.providers['aws']['compute']
+        assert response.filter_info == {'provider': 'gcp', 'service': 'compute'}
+        # Check that we have icons for GCP compute
+        assert 'ComputeEngine' in response.providers['gcp']['compute']
+        assert 'Functions' in response.providers['gcp']['compute']
 
     def test_list_icons_with_invalid_provider(self):
         """Test listing diagram icons with invalid provider."""
@@ -168,13 +168,13 @@ class TestListDiagramIcons:
 
     def test_list_icons_with_invalid_service(self):
         """Test listing diagram icons with invalid service."""
-        response = list_diagram_icons(provider_filter='aws', service_filter='invalid_service')
+        response = list_diagram_icons(provider_filter='gcp', service_filter='invalid_service')
         assert response.providers is not None
-        assert 'aws' in response.providers
-        assert response.providers['aws'] == {}
+        assert 'gcp' in response.providers
+        assert response.providers['gcp'] == {}
         assert response.filtered is True
         assert response.filter_info is not None
-        assert response.filter_info.get('provider') == 'aws'
+        assert response.filter_info.get('provider') == 'gcp'
         assert response.filter_info.get('service') == 'invalid_service'
         assert 'error' in response.filter_info
 
@@ -192,11 +192,11 @@ class TestGenerateDiagram:
     """Tests for the generate_diagram function."""
 
     @pytest.mark.asyncio
-    async def test_generate_diagram_success(self, aws_diagram_code, temp_workspace_dir):
+    async def test_generate_diagram_success(self, gcp_diagram_code, temp_workspace_dir):
         """Test successful diagram generation."""
         result = await generate_diagram(
-            code=aws_diagram_code,
-            filename='test_aws_diagram',
+            code=gcp_diagram_code,
+            filename='test_gcp_diagram',
             workspace_dir=temp_workspace_dir,
         )
 
@@ -211,16 +211,16 @@ class TestGenerateDiagram:
         assert result.path.endswith('.png')
         # Check that the file is in the expected location
         expected_path = os.path.join(
-            temp_workspace_dir, 'generated-diagrams', 'test_aws_diagram.png'
+            temp_workspace_dir, 'generated-diagrams', 'test_gcp_diagram.png'
         )
         assert result.path == expected_path
 
     @pytest.mark.asyncio
-    async def test_generate_diagram_with_absolute_path(self, aws_diagram_code, temp_workspace_dir):
+    async def test_generate_diagram_with_absolute_path(self, gcp_diagram_code, temp_workspace_dir):
         """Test diagram generation with an absolute path."""
         absolute_path = os.path.join(temp_workspace_dir, 'absolute_path_diagram')
         result = await generate_diagram(
-            code=aws_diagram_code,
+            code=gcp_diagram_code,
             filename=absolute_path,
         )
 
@@ -239,11 +239,11 @@ class TestGenerateDiagram:
 
     @pytest.mark.asyncio
     async def test_generate_diagram_with_random_filename(
-        self, aws_diagram_code, temp_workspace_dir
+        self, gcp_diagram_code, temp_workspace_dir
     ):
         """Test diagram generation with a random filename."""
         result = await generate_diagram(
-            code=aws_diagram_code,
+            code=gcp_diagram_code,
             workspace_dir=temp_workspace_dir,
         )
 
@@ -291,11 +291,11 @@ class TestGenerateDiagram:
         assert 'security issues' in result.message.lower()
 
     @pytest.mark.asyncio
-    async def test_generate_diagram_with_timeout(self, aws_diagram_code, temp_workspace_dir):
+    async def test_generate_diagram_with_timeout(self, gcp_diagram_code, temp_workspace_dir):
         """Test diagram generation with a timeout."""
         # Use a very short timeout to force a timeout error
         result = await generate_diagram(
-            code=aws_diagram_code,
+            code=gcp_diagram_code,
             filename='test_timeout_diagram',
             timeout=1,  # 1 second timeout
             workspace_dir=temp_workspace_dir,
@@ -361,7 +361,7 @@ class TestGenerateDiagram:
     async def test_generate_diagram_with_show_parameter(self, temp_workspace_dir):
         """Test diagram generation with show parameter already set."""
         code = """with Diagram("Test Show Parameter", show=False, filename='test_show_param'):
-    ELB("lb") >> EC2("web") >> RDS("userdb")
+    LoadBalancing("lb") >> ComputeEngine("web") >> SQL("userdb")
 """
         result = await generate_diagram(
             code=code,
@@ -382,7 +382,7 @@ class TestGenerateDiagram:
     async def test_generate_diagram_with_filename_parameter(self, temp_workspace_dir):
         """Test diagram generation with filename parameter already set."""
         code = """with Diagram("Test Filename Parameter", filename='test_filename_param'):
-    ELB("lb") >> EC2("web") >> RDS("userdb")
+    LoadBalancing("lb") >> ComputeEngine("web") >> SQL("userdb")
 """
         result = await generate_diagram(
             code=code,

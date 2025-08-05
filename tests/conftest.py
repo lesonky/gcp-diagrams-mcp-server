@@ -28,10 +28,10 @@ def temp_workspace_dir() -> Generator[str, None, None]:
 
 
 @pytest.fixture
-def aws_diagram_code() -> str:
-    """Return example AWS diagram code for testing."""
-    return """with Diagram("Test AWS Diagram", show=False):
-    ELB("lb") >> EC2("web") >> RDS("userdb")
+def gcp_diagram_code() -> str:
+    """Return example GCP diagram code for testing."""
+    return """with Diagram("Test GCP Diagram", show=False):
+    LoadBalancing("lb") >> ComputeEngine("web") >> SQL("userdb")
 """
 
 
@@ -93,8 +93,8 @@ def dangerous_diagram_code() -> str:
 def example_diagrams() -> Dict[str, str]:
     """Return a dictionary of example diagrams for different types."""
     return {
-        DiagramType.AWS: """with Diagram("AWS Example", show=False):
-    ELB("lb") >> EC2("web") >> RDS("userdb")
+        DiagramType.GCP: """with Diagram("GCP Example", show=False):
+    LoadBalancing("lb") >> ComputeEngine("web") >> SQL("userdb")
 """,
         DiagramType.SEQUENCE: """with Diagram("Sequence Example", show=False):
     user = User("User")

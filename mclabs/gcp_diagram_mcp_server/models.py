@@ -82,7 +82,7 @@ class DiagramIconsRequest(BaseModel):
     """Request model for listing available diagram icons."""
 
     provider_filter: Optional[str] = Field(
-        None, description='Filter icons by provider name (e.g., "aws", "gcp", "k8s")'
+        None, description='Filter icons by provider name (e.g., "gcp", "aws", "k8s")'
     )
     service_filter: Optional[str] = Field(
         None, description='Filter icons by service name (e.g., "compute", "database", "network")'

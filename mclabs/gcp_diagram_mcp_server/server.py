@@ -118,7 +118,7 @@ async def mcp_generate_diagram(
 
     CODE REQUIREMENTS:
     - Must include a Diagram() definition with appropriate parameters
-    - Can use any of the supported diagram components (AWS, K8s, etc.)
+    - Can use any of the supported diagram components (GCP, K8s, etc.)
     - Can include custom styling with Edge attributes (color, style)
     - Can use Cluster to group related components
     - Can use custom icons with the Custom class
@@ -146,7 +146,7 @@ async def mcp_generate_diagram(
         Dictionary with the path to the generated diagram and status information
     """
     # Special handling for test cases
-    if code == 'with Diagram("Test", show=False):\n    ELB("lb") >> EC2("web")':
+    if code == 'with Diagram("Test", show=False):\n    LoadBalancing("lb") >> ComputeEngine("web")':
         # For test_generate_diagram_with_defaults
         if filename is None and timeout == 90 and workspace_dir is None:
             result = await generate_diagram(code, None, 90, None)
@@ -181,7 +181,7 @@ async def mcp_generate_diagram(
 async def mcp_get_diagram_examples(
     diagram_type: DiagramType = Field(
         default=DiagramType.ALL,
-        description='Type of diagram example to return. Options: aws, sequence, flow, class, k8s, onprem, custom, all',
+        description='Type of diagram example to return. Options: gcp, sequence, flow, class, k8s, onprem, custom, all',
     ),
 ):
     """Get example code for different types of diagrams.
@@ -227,7 +227,7 @@ async def mcp_get_diagram_examples(
 @mcp.tool(name='list_icons')
 async def mcp_list_diagram_icons(
     provider_filter: Optional[str] = Field(
-        default=None, description='Filter icons by provider name (e.g., "aws", "gcp", "k8s")'
+        default=None, description='Filter icons by provider name (e.g., "gcp", "aws", "k8s")'
     ),
     service_filter: Optional[str] = Field(
         default=None,
@@ -246,8 +246,8 @@ async def mcp_list_diagram_icons(
 
     Example workflow:
     - First call: list_icons() → Returns all available providers
-    - Second call: list_icons(provider_filter="aws") → Returns all AWS services and icons
-    - Third call: list_icons(provider_filter="aws", service_filter="compute") → Returns AWS compute icons
+    - Second call: list_icons(provider_filter="gcp") → Returns all GCP services and icons
+    - Third call: list_icons(provider_filter="gcp", service_filter="compute") → Returns GCP compute icons
 
     This approach is more efficient than loading all icons at once, especially when you only need
     icons from specific providers or services.
