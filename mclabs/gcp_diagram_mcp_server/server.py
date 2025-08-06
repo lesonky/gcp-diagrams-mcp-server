@@ -38,6 +38,15 @@ mcp = FastMCP(
     ],
     log_level='ERROR',
     instructions="""Use this server to generate professional GCP diagrams using the Python diagrams package.
+IMPORTANT:
+- Always start with get_diagram_examples to understand the syntax
+- If context7 tool is available in the environment, use it to get documentation for the diagrams package
+- Then use the list_icons tool to discover all available icons. These are the only icons you can work with.
+- The code must include a Diagram() definition
+- Diagrams are saved in a "generated-diagrams" subdirectory of the user's workspace by default
+- If an absolute path is provided as filename, it will be used directly
+- Diagram generation has a default timeout of 90 seconds
+- For complex diagrams, consider breaking them into smaller components
 
 WORKFLOW:
 1. list_icons:
@@ -68,14 +77,7 @@ SUPPORTED DIAGRAM TYPES:
 - Custom diagrams: Using custom nodes and icons
 - GCP AI Platform diagrams: Example of using GCP AI services
 
-IMPORTANT:
-- Always start with get_diagram_examples to understand the syntax
-- Then use the list_icons tool to discover all available icons. These are the only icons you can work with.
-- The code must include a Diagram() definition
-- Diagrams are saved in a "generated-diagrams" subdirectory of the user's workspace by default
-- If an absolute path is provided as filename, it will be used directly
-- Diagram generation has a default timeout of 90 seconds
-- For complex diagrams, consider breaking them into smaller components""",
+""",
 )
 
 
@@ -227,11 +229,11 @@ async def mcp_get_diagram_examples(
 @mcp.tool(name='list_icons')
 async def mcp_list_diagram_icons(
     provider_filter: Optional[str] = Field(
-        default=None, description='Filter icons by provider name (e.g., "gcp", "aws", "k8s")'
+        default=None, description='Filter icons by provider name (e.g., "gcp", "k8s", "onprem", "saas")'
     ),
     service_filter: Optional[str] = Field(
         default=None,
-        description='Filter icons by service name (e.g., "compute", "database", "network")',
+        description='Filter icons by service name (e.g., "compute", "database", "network", "analytics", "ml", "storage")',
     ),
 ):
     """List available icons from the diagrams package, with optional filtering.

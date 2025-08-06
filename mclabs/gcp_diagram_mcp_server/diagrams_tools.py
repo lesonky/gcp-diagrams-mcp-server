@@ -247,15 +247,7 @@ from diagrams.k8s.group import *
             "from urllib.request import urlretrieve", namespace
         )  # nosem: python.lang.security.audit.exec-detected.exec-detected
 
-        # Add essential imports to the beginning of user code
-        essential_imports = [
-            "from diagrams.gcp.api import APIGateway, Endpoints, Apigee",
-            "from diagrams.gcp.iot import IotCore",
-            "from diagrams.onprem.client import User, Users, Client",
-        ]
-
-        # Always prepend these imports to avoid issues
-        code = "\n".join(essential_imports) + "\n\n" + code
+        # No need to add essential imports since they're already available via wildcard imports above
 
         # Process the code to ensure show=False and set the output path
         if "with Diagram(" in code:

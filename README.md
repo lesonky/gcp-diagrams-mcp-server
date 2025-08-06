@@ -59,6 +59,101 @@ or docker after a successful `docker build -t mclabs/gcp-diagram-mcp-server .`:
   }
 ```
 
+## 从本地源代码安装
+
+如果你想从本地源代码安装和开发此 MCP 服务器，请按照以下步骤操作：
+
+### 1. 克隆仓库
+
+```bash
+git clone <repository-url>
+cd gcp-diagram-mcp-server
+```
+
+### 2. 安装依赖
+
+```bash
+# 安装 uv（如果尚未安装）
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# 安装 Python 和依赖
+uv python install 3.10
+uv sync
+```
+
+### 3. 本地开发安装
+
+```bash
+# 以可编辑模式安装
+uv pip install -e .
+
+# 或者安装开发依赖
+uv pip install -e ".[dev]"
+```
+
+### 4. 配置 MCP 客户端
+
+在你的 MCP 客户端配置中，使用本地安装的路径而不是 `uvx`：
+
+```json
+{
+  "mcpServers": {
+    "gcp-diagram-mcp-server-local": {
+      "command": "uv",
+      "args": ["run", "--project", "/path/to/gcp-diagram-mcp-server", "mclabs.gcp_diagram_mcp_server"],
+      "env": {
+        "FASTMCP_LOG_LEVEL": "ERROR"
+      },
+      "autoApprove": [],
+      "disabled": false
+    }
+  }
+}
+```
+
+或者，如果你已经将项目路径添加到 Python 路径中：
+
+```json
+{
+  "mcpServers": {
+    "gcp-diagram-mcp-server-local": {
+      "command": "python",
+      "args": ["-m", "mclabs.gcp_diagram_mcp_server"],
+      "env": {
+        "FASTMCP_LOG_LEVEL": "ERROR",
+        "PYTHONPATH": "/path/to/gcp-diagram-mcp-server"
+      },
+      "autoApprove": [],
+      "disabled": false
+    }
+  }
+}
+```
+
+### 5. 验证安装
+
+运行测试以确保一切正常工作：
+
+```bash
+# 运行所有测试
+./run_tests.sh
+
+# 或者直接使用 pytest
+uv run pytest -xvs tests/
+```
+
+### 6. 热重载开发
+
+在开发过程中，你可以使用以下命令直接运行服务器：
+
+```bash
+# 直接运行服务器
+uv run python -m mclabs.gcp_diagram_mcp_server
+
+# 或者使用调试模式
+uv run python -m mclabs.gcp_diagram_mcp_server --debug
+```
+
 ## Features
 
 The Diagrams MCP Server provides the following capabilities:
