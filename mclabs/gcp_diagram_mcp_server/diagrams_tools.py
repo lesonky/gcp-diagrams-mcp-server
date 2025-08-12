@@ -17,6 +17,7 @@
 import diagrams
 import importlib
 import inspect
+import json
 import logging
 import os
 import re
@@ -33,6 +34,102 @@ from typing import Optional
 
 
 logger = logging.getLogger(__name__)
+
+
+def _load_enhanced_gcp_icons():
+    """Load enhanced GCP icons from the curated collection."""
+    try:
+        # Get the current module's directory
+        current_dir = os.path.dirname(os.path.abspath(__file__))
+        # Navigate to the extra_symbols directory (it's in mclabs/extra_symbols)
+        extra_symbols_dir = os.path.join(current_dir, "..", "extra_symbols")
+        curated_icons_path = os.path.join(extra_symbols_dir, "curated-icons-index.json")
+
+        if not os.path.exists(curated_icons_path):
+            logger.warning(f"Curated icons index not found at {curated_icons_path}")
+            return {}
+
+        with open(curated_icons_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+
+        # Organize icons by category, mapping to GCP services
+        category_service_mapping = {
+            "ai-ml": "ml",
+            "data-integration-databases": "database",
+            "devops-ci-cd": "devtools",
+            "network-edge-cdn": "network",
+            "security-identity": "security",
+            "management-operations": "operations",
+            "maps-geospatial": "api"
+        }
+
+        enhanced_icons = {}
+
+        for item in data.get("items", []):
+            if not item.get("present", False):
+                continue
+
+            category = item["category"]
+            name = item["name"]
+            file_path = item["file"]
+
+            # Map category to GCP service
+            service = category_service_mapping.get(category, "misc")
+
+            if service not in enhanced_icons:
+                enhanced_icons[service] = []
+
+            # Create a clean class name from the service name
+            class_name = name.replace(" ", "").replace("(", "").replace(")", "").replace("-", "").replace(".", "")
+            enhanced_icons[service].append({
+                "class_name": class_name,
+                "display_name": name,
+                "file_path": file_path,
+                "category": category
+            })
+
+        logger.debug(f"Loaded {sum(len(icons) for icons in enhanced_icons.values())} enhanced GCP icons")
+        return enhanced_icons
+
+    except Exception as e:
+        logger.error(f"Error loading enhanced GCP icons: {str(e)}")
+        return {}
+
+
+def _generate_enhanced_gcp_custom_classes():
+    """Generate Custom class definitions for enhanced GCP icons."""
+    try:
+        enhanced_icons = _load_enhanced_gcp_icons()
+        if not enhanced_icons:
+            return ""
+
+        # Get the current module's directory and path to extra_symbols
+        current_dir = os.path.dirname(os.path.abspath(__file__))
+        extra_symbols_dir = os.path.join(current_dir, "..", "extra_symbols")
+
+        custom_classes = []
+        custom_classes.append("# Enhanced GCP Icons as Custom classes")
+        custom_classes.append("# These provide additional GCP services not available in the standard diagrams package")
+
+        for service, icons in enhanced_icons.items():
+            for icon_info in icons:
+                class_name = icon_info["class_name"]
+                display_name = icon_info["display_name"]
+                file_path = icon_info["file_path"]
+
+                # Create absolute path to the icon file
+                icon_file_path = os.path.join(extra_symbols_dir, file_path)
+
+                # Generate the Custom class definition
+                custom_class_def = f'{class_name} = lambda label: Custom(label, "{icon_file_path}")  # {display_name}'
+                custom_classes.append(custom_class_def)
+
+        custom_classes.append("")  # Add empty line at the end
+        return "\n".join(custom_classes)
+
+    except Exception as e:
+        logger.error(f"Error generating enhanced GCP custom classes: {str(e)}")
+        return ""
 
 
 async def generate_diagram(
@@ -127,6 +224,10 @@ async def generate_diagram(
         # nosec B102 - These exec calls are necessary to import modules in the namespace
         exec(  # nosem: python.lang.security.audit.exec-detected.exec-detected
             "from diagrams import Diagram, Cluster, Edge", namespace
+        )  # nosem: python.lang.security.audit.exec-detected.exec-detected
+        # nosec B102 - Import Custom class for enhanced GCP icons
+        exec(  # nosem: python.lang.security.audit.exec-detected.exec-detected
+            "from diagrams.custom import Custom", namespace
         )  # nosem: python.lang.security.audit.exec-detected.exec-detected
         # nosec B102 - These exec calls are necessary to import modules in the namespace
         exec(  # nosem: python.lang.security.audit.exec-detected.exec-detected
@@ -246,6 +347,14 @@ from diagrams.k8s.group import *
         exec(  # nosem: python.lang.security.audit.exec-detected.exec-detected
             "from urllib.request import urlretrieve", namespace
         )  # nosem: python.lang.security.audit.exec-detected.exec-detected
+
+        # Add enhanced GCP icons as Custom classes
+        enhanced_gcp_code = _generate_enhanced_gcp_custom_classes()
+        if enhanced_gcp_code:
+            # nosec B102 - Execute enhanced GCP icon definitions
+            exec(  # nosem: python.lang.security.audit.exec-detected.exec-detected
+                enhanced_gcp_code, namespace
+            )  # nosem: python.lang.security.audit.exec-detected.exec-detected
 
         # No need to add essential imports since they're already available via wildcard imports above
 
@@ -675,6 +784,9 @@ def list_diagram_icons(
 ) -> DiagramIconsResponse:
     """List available icons from the diagrams package, with optional filtering.
 
+    This function now includes enhanced GCP icons from the curated collection.
+    These additional icons are available as Custom nodes in diagram generation.
+
     Args:
         provider_filter: Optional filter by provider name (e.g., "gcp")
         service_filter: Optional filter by service name (e.g., "compute", "database")
@@ -771,6 +883,15 @@ def list_diagram_icons(
                     if icons:
                         providers[provider_filter][service_name] = sorted(icons)
 
+                        # If this is GCP provider, add enhanced icons
+                        if provider_filter == "gcp":
+                            enhanced_icons = _load_enhanced_gcp_icons()
+                            if service_name in enhanced_icons:
+                                enhanced_list = [icon["class_name"] for icon in enhanced_icons[service_name]]
+                                # Merge enhanced icons with existing ones
+                                providers[provider_filter][service_name].extend(enhanced_list)
+                                providers[provider_filter][service_name] = sorted(set(providers[provider_filter][service_name]))
+
                 except (ImportError, AttributeError, Exception) as e:
                     logger.error(f"Error processing {module_path}: {str(e)}")
                     continue
@@ -836,6 +957,15 @@ def list_diagram_icons(
                 # Add service and its icons to the provider
                 if icons:
                     providers[provider_filter][service_filter] = sorted(icons)
+
+                    # If this is GCP provider, add enhanced icons
+                    if provider_filter == "gcp":
+                        enhanced_icons = _load_enhanced_gcp_icons()
+                        if service_filter in enhanced_icons:
+                            enhanced_list = [icon["class_name"] for icon in enhanced_icons[service_filter]]
+                            # Merge enhanced icons with existing ones
+                            providers[provider_filter][service_filter].extend(enhanced_list)
+                            providers[provider_filter][service_filter] = sorted(set(providers[provider_filter][service_filter]))
 
             except (ImportError, AttributeError, Exception) as e:
                 logger.error(f"Error processing {module_path}: {str(e)}")
@@ -932,6 +1062,16 @@ def list_diagram_icons(
                             logger.debug(
                                 f"Added {len(icons)} icons for {provider_name}.{service_name}"
                             )
+
+                            # If this is GCP provider, add enhanced icons
+                            if provider_name == "gcp":
+                                enhanced_icons = _load_enhanced_gcp_icons()
+                                if service_name in enhanced_icons:
+                                    enhanced_list = [icon["class_name"] for icon in enhanced_icons[service_name]]
+                                    # Merge enhanced icons with existing ones
+                                    providers[provider_name][service_name].extend(enhanced_list)
+                                    providers[provider_name][service_name] = sorted(set(providers[provider_name][service_name]))
+                                    logger.debug(f"Added {len(enhanced_list)} enhanced icons for gcp.{service_name}")
                         else:
                             logger.warning(
                                 f"No icons found for {provider_name}.{service_name}"

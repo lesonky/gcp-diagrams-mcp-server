@@ -160,8 +160,54 @@ The Diagrams MCP Server provides the following capabilities:
 
 1. **Generate Diagrams**: Create professional diagrams using Python code
 2. **Multiple Diagram Types**: Support for GCP architecture, sequence diagrams, flow charts, class diagrams, and more
-3. **Customization**: Customize diagram appearance, layout, and styling
-4. **Security**: Code scanning to ensure secure diagram generation
+3. **Enhanced GCP Icons**: Access to 22+ additional GCP service icons not available in the standard diagrams package
+4. **Customization**: Customize diagram appearance, layout, and styling
+5. **Security**: Code scanning to ensure secure diagram generation
+
+### Enhanced GCP Icons
+
+This server now includes a curated collection of enhanced GCP service icons that are automatically available when generating diagrams. These icons are implemented as Custom classes and provide access to the latest GCP services:
+
+**AI/ML Services:**
+- Vertex AI, Vertex AI Agent Builder, Vertex AI Search
+- Dataplex, Analytics Hub, Data QnA
+- Looker, Looker Studio
+
+**Database & Integration:**
+- Datastream, Database Migration Service
+- Cloud SQL (2nd Gen)
+
+**DevOps & CI/CD:**
+- Cloud Deploy, Artifact Registry, Batch
+- Migrate to Containers, Infrastructure Manager
+
+**Network & CDN:**
+- Cloud CDN (new shield), Network Topology
+
+**Security & Identity:**
+- BeyondCorp Enterprise
+
+**Management & Operations:**
+- Cost Management, Cloud Monitoring (new)
+
+**Maps & Geospatial:**
+- Google Maps Platform
+
+These enhanced icons are automatically loaded and can be used just like standard diagram icons:
+
+```python
+with Diagram("AI/ML Pipeline", show=False):
+    # Enhanced icons - no import needed
+    vertex_ai = VertexAI("Vertex AI")
+    analytics_hub = AnalyticsHub("Analytics Hub")
+    dataplex = Dataplex("Data Lake")
+    
+    # Standard icons
+    from diagrams.gcp.storage import Storage
+    storage = Storage("Data Source")
+    
+    storage >> dataplex >> analytics_hub >> vertex_ai
+```
 
 ## Quick Example
 

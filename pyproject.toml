@@ -1,6 +1,6 @@
 [project]
 name = "mclabs.gcp-diagram-mcp-server"
-version = "1.0.5"
+version = "1.0.6"
 description = "An MCP server that seamlessly creates GCP diagrams using the Python diagrams package DSL"
 readme = "README.md"
 requires-python = ">=3.10"
